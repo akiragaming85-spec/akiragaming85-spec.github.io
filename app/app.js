@@ -66,12 +66,12 @@ const perInput = s => { if (!s) return ""; const d = new Date(s); return `${d.ge
 const daInput = v => isoLocale(new Date(v));
 
 // Avvia subito la pubblicazione su GitHub (serve la chiave GitHub salvata nelle impostazioni)
-async function avviaOra() {
+async function avviaOra(comando = "pubblica") {
   const gh = localStorage.getItem("akira_github");
   if (!gh) return false;
   const r = await fetch("https://api.github.com/repos/akiragaming85-spec/pubblicazione-social/actions/workflows/pubblica.yml/dispatches", {
     method: "POST", headers: {Authorization: "Bearer " + gh, Accept: "application/vnd.github+json"},
-    body: JSON.stringify({ref: "main", inputs: {comando: "pubblica"}})});
+    body: JSON.stringify({ref: "main", inputs: {comando}})});
   return r.status === 204;
 }
 
@@ -114,7 +114,7 @@ function proposte(r) {
 function bloccoCopertina(fid, lista) {
   const r = lista[0], p = proposte(r), scelta = r.copertina || "";
   if (scelta === "rigenera") return `<div class="post copertine" data-file="${esc(fid)}"><div class="riga"><b>Copertina</b></div>
-    <div class="quando">🔄 La sto rifacendo (fotogrammi diversi, senza sottotitoli): sarà pronta entro un'ora (ti arriva qui).</div></div>`;
+    <div class="quando">🔄 La sto rifacendo (fotogrammi diversi, senza sottotitoli): sarà pronta tra pochi minuti (premi ⟳).</div></div>`;
   const propria = scelta.startsWith("file:");
   const dove = lista.map(x => `${NOMI[x.piattaforma]}: ${AUTO_COPERTINA[x.piattaforma] || "da cambiare a mano (scaricala)"}`).join(" · ");
   return `<div class="post copertine" data-file="${esc(fid)}">
@@ -199,7 +199,7 @@ document.addEventListener("click", async e => {
   if (b.dataset.rifai) {
     const nota = b.closest(".copertine").querySelector(".nota-cop").value.trim();
     b.disabled = true;
-    try { for (const r of righe.filter(x => x.file_id === b.dataset.rifai)) await salva(r, {copertina: "rigenera", nota_copertina: nota}); avviso("🔄 Copertina in rigenerazione: pronta entro un'ora"); mostraTutto(); }
+    try { for (const r of righe.filter(x => x.file_id === b.dataset.rifai)) await salva(r, {copertina: "rigenera", nota_copertina: nota}); let ok = false; try { ok = await avviaOra("copertine"); } catch {} avviso(ok ? "🔄 Copertina in rigenerazione: pronta tra circa 5 minuti" : "🔄 Copertina in rigenerazione: pronta entro un'ora", 5000); mostraTutto(); }
     catch (err) { b.disabled = false; avviso("Errore: " + err.message, 6000); }
     return;
   }
@@ -440,7 +440,7 @@ $("#invia").addEventListener("click", async () => {
         x.send(f.slice(da, a));
       });
     }
-    barra.style.width = "100%"; txt.textContent = "✅ Video caricato! Entro un'ora trovi i testi nella scheda Approva.";
+    barra.style.width = "100%"; let ok = false; try { ok = await avviaOra("analizza"); } catch {} txt.textContent = ok ? "✅ Video caricato! Tra circa 5 minuti trovi testi e copertine nella scheda Approva." : "✅ Video caricato! Entro un'ora trovi i testi nella scheda Approva.";
     $("#file").value = ""; $("#nome").value = ""; $("#dettagli").value = "";
   } catch (e) { txt.textContent = "Errore: " + e.message; }
   $("#invia").disabled = false;

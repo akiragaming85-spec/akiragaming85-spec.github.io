@@ -114,7 +114,7 @@ function proposte(r) {
 function bloccoCopertina(fid, lista) {
   const r = lista[0], p = proposte(r), scelta = r.copertina || "";
   if (scelta === "rigenera") return `<div class="post copertine" data-file="${esc(fid)}"><div class="riga"><b>Copertina</b></div>
-    <div class="quando">🔄 La sto rifacendo con le tue note: sarà pronta entro un'ora (ti arriva qui).</div></div>`;
+    <div class="quando">🔄 La sto rifacendo (fotogrammi diversi, senza sottotitoli): sarà pronta entro un'ora (ti arriva qui).</div></div>`;
   const propria = scelta.startsWith("file:");
   const dove = lista.map(x => `${NOMI[x.piattaforma]}: ${AUTO_COPERTINA[x.piattaforma] || "da cambiare a mano (scaricala)"}`).join(" · ");
   return `<div class="post copertine" data-file="${esc(fid)}">
@@ -125,7 +125,7 @@ function bloccoCopertina(fid, lista) {
     <div class="quando" style="margin-top:6px">${esc(dove)}</div>
     <div class="azioni"><button class="btn grigio" data-scarica="${esc(fid)}">⬇️ Scarica</button><button class="btn grigio" data-propria="${esc(fid)}">📷 Usa una mia</button></div>
     <details class="rifai"><summary>Non ti piace? Fai rifare la copertina all'AI</summary>
-      <textarea class="nota-cop" rows="3" placeholder="Es.: scegli un momento dove tengo il robot in mano, titolo più corto, scrivi UNBOXING...">${esc(r.nota_copertina)}</textarea>
+      <textarea class="nota-cop" rows="3" placeholder="Note facoltative. Es.: momento dove tengo il robot in mano, titolo più corto... Anche vuoto va bene: propone altri fotogrammi.">${esc(r.nota_copertina)}</textarea>
       <div class="azioni"><button class="btn grigio" data-rifai="${esc(fid)}">🔄 Rifalla</button></div>
     </details>
   </div>`;

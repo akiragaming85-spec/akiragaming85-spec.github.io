@@ -5,7 +5,7 @@ const FOGLIO = "1Gvg-rfLRZknY9vU2dzGlLmD6-CbDsJc6RXgQQzU_UXc";
 const CARTELLA = "1zely11smvO9TV6uTUidaUu2t3qrZtKbR";
 const COLONNE = ["id","file_id","nome_file","piattaforma","programmato_per","titolo","testo","stato","link","errore","aggiornato","copertina","anteprima1","anteprima2","anteprima3","titolo_copertina","nota_copertina","statistiche","rifai_testo"];
 const AUTO_COPERTINA = {instagram: "automatica", tiktok: "automatica (solo fotogramma, senza titolo)", threads: "non serve"};
-const NOMI = {youtube:"YouTube", instagram:"Instagram", facebook:"Facebook", threads:"Threads", tiktok:"TikTok"};
+const NOMI = {youtube:"YouTube", youtube_lungo:"YouTube lungo", instagram:"Instagram", facebook:"Facebook", threads:"Threads", tiktok:"TikTok"};
 const STATI = {da_approvare:"Da approvare", in_coda:"In coda", in_pubblicazione:"In pubblicazione", pubblicato:"Pubblicato", errore:"Errore", scartato:"Scartato"};
 
 let token = null, scadenza = 0, client = null, righe = [];
@@ -111,7 +111,7 @@ function mostraApprova() {
       ${v.righe.map(r => `
         <div class="post" data-id="${esc(r.id)}">
           <div class="riga">${badge(r.piattaforma)}<label class="quando">Esce il <input type="datetime-local" class="orario" value="${perInput(r.programmato_per)}"></label></div>
-          ${r.piattaforma === "youtube" ? `<input type="text" class="titolo" value="${esc(r.titolo)}" placeholder="Titolo">` : ""}
+          ${r.piattaforma.startsWith("youtube") ? `<input type="text" class="titolo" value="${esc(r.titolo)}" placeholder="Titolo">` : ""}
           <textarea class="testo" rows="5">${esc(r.testo)}</textarea>
           ${r.rifai_testo ? `<div class="quando">✏️ L'AI sta riscrivendo il testo: pronto tra pochi minuti (premi ⟳).</div>` : `<details class="rifai"><summary>✏️ Non ti piace il testo? Fallo rifare all'AI</summary>
             <textarea class="nota-testo" rows="2" placeholder="Facoltativo. Es.: più corto, più simpatico, scrivi che è un'edizione limitata..."></textarea>
@@ -126,6 +126,9 @@ function proposte(r) {
 }
 function bloccoCopertina(fid, lista) {
   const r = lista[0], p = proposte(r), scelta = r.copertina || "";
+  if (r.piattaforma === "youtube_lungo") return `<div class="post copertine" data-file="${esc(fid)}"><div class="riga"><b>🖼 Miniatura</b></div>
+    <div class="quando">${scelta.startsWith("file:") ? "✅ Userò la miniatura che hai caricato." : "⚠️ Nessuna miniatura: YouTube ne sceglierà una dal video."}</div>
+    <div class="azioni"><button class="btn grigio" data-propria="${esc(fid)}">📷 ${scelta.startsWith("file:") ? "Cambia miniatura" : "Carica miniatura"}</button></div></div>`;
   if (scelta === "rigenera") return `<div class="post copertine" data-file="${esc(fid)}"><div class="riga"><b>Copertina</b></div>
     <div class="quando">🔄 La sto rifacendo (fotogrammi diversi, senza sottotitoli): sarà pronta tra pochi minuti (premi ⟳).</div></div>`;
   const propria = scelta.startsWith("file:");
@@ -177,7 +180,7 @@ function riepilogoStat() {  // ultimi 7 giorni: totali per social e post miglior
   const migliore = lista.reduce((a, b) => (stat(b).v || 0) > (stat(a).v || 0) ? b : a);
   const max = Math.max(...Object.values(per).map(p => p.v), 1);
   return `<div class="video"><div class="post"><div class="riga"><b>📊 Ultimi 7 giorni</b></div>
-    ${Object.entries(per).sort((a, b) => b[1].v - a[1].v).map(([p, t]) => `<div class="barra-stat">${badge(p)}<div class="barra"><i style="width:${Math.round(t.v / max * 100)}%"></i></div><span>👁 ${n(t.v)} · ❤️ ${n(t.l)} · 💬 ${n(t.c)}</span></div>`).join("")}
+    ${Object.entries(per).sort((a, b) => b[1].v - a[1].v).map(([p, t]) => `<div class="barra-stat">${badge(p)}<div class="barra-v"><i style="width:${Math.round(t.v / max * 100)}%"></i></div><span>👁 ${n(t.v)} · ❤️ ${n(t.l)} · 💬 ${n(t.c)}</span></div>`).join("")}
     <div class="quando" style="margin-top:6px">🏆 Il migliore: ${esc(pulisciNome(migliore.nome_file))} su ${NOMI[migliore.piattaforma] || migliore.piattaforma} (${n(stat(migliore).v)} visualizzazioni, ${quando(migliore.programmato_per)})</div></div></div>`;
 }
 function mostraEsito() {
@@ -454,6 +457,18 @@ async function cartellaDaPubblicare() {
   return d.files[0].id;
 }
 
+$("#lungo").addEventListener("change", e => { $("#campo-miniatura").hidden = !e.target.checked; });
+
+async function caricaMiniatura(f, nome) {  // nella cartella "Miniature" (non viene pulita dopo 14 giorni)
+  const dir = await cartella("Miniature");
+  const fd = new FormData();
+  fd.append("metadata", new Blob([JSON.stringify({name: nome + " - miniatura" + (f.type === "image/png" ? ".png" : ".jpg"), parents: [dir]})], {type: "application/json"}));
+  fd.append("file", f);
+  const x = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true", {method: "POST", headers: {Authorization: "Bearer " + token}, body: fd});
+  if (!x.ok) throw new Error(await x.text());
+  return (await x.json()).id;
+}
+
 $("#invia").addEventListener("click", async () => {
   const f = $("#file").files[0]; if (!f) return avviso("Scegli prima un video");
   const nome = $("#nome").value.trim();
@@ -461,11 +476,18 @@ $("#invia").addEventListener("click", async () => {
   const av = $("#avanzamento"), barra = av.querySelector(".barra div"), txt = av.querySelector("p");
   $("#invia").disabled = true; av.hidden = false; barra.style.width = "0"; txt.textContent = "Preparo il caricamento...";
   try {
+    const lungo = $("#lungo").checked, min = $("#miniatura").files[0];
+    if (min && min.size > 2 * 1024 * 1024) throw new Error("La miniatura supera 2 MB: YouTube non la accetta");
+    const appProperties = {};
+    if (lungo) {
+      appProperties.tipo = "lungo";
+      if (min) { txt.textContent = "Carico la miniatura..."; appProperties.miniatura = await caricaMiniatura(min, nome || pulisciNome(f.name)); }
+    }
     const cartella = await cartellaDaPubblicare();
     const inizio = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&supportsAllDrives=true", {
       method: "POST",
       headers: {Authorization: "Bearer " + token, "Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": f.type || "video/mp4", "X-Upload-Content-Length": f.size},
-      body: JSON.stringify({name: (nome || pulisciNome(f.name)) + ext, parents: [cartella], description: $("#dettagli").value.trim()})
+      body: JSON.stringify({name: (nome || pulisciNome(f.name)) + ext, parents: [cartella], description: $("#dettagli").value.trim(), appProperties})
     });
     if (!inizio.ok) throw new Error(await inizio.text());
     const url = inizio.headers.get("Location");
@@ -482,7 +504,7 @@ $("#invia").addEventListener("click", async () => {
       });
     }
     barra.style.width = "100%"; let ok = false; try { ok = await avviaOra("analizza"); } catch {} txt.textContent = ok ? "✅ Video caricato! Tra circa 5 minuti trovi testi e copertine nella scheda Approva." : "✅ Video caricato! Entro un'ora trovi i testi nella scheda Approva.";
-    $("#file").value = ""; $("#nome").value = ""; $("#dettagli").value = "";
+    $("#file").value = ""; $("#nome").value = ""; $("#dettagli").value = ""; $("#miniatura").value = ""; $("#lungo").checked = false; $("#campo-miniatura").hidden = true;
   } catch (e) { txt.textContent = "Errore: " + e.message; }
   $("#invia").disabled = false;
 });

@@ -37,9 +37,13 @@
   <section data-scheda="esito" class="schermo" hidden></section>
   <section data-scheda="carica" class="schermo" hidden>
     <h2>Carica un nuovo video</h2>
-    <p class="nota">Verticale, meno di 3 minuti. Dopo il caricamento, entro un'ora troverai i testi pronti da approvare.</p>
+    <p class="nota">Short: verticale, meno di 3 minuti, va su tutti i social. Video lungo: solo YouTube, con la tua miniatura. Dopo il caricamento trovi i testi da approvare.</p>
     <label class="campo">Video
       <input type="file" id="file" accept="video/*">
+    </label>
+    <label class="campo spunta"><input type="checkbox" id="lungo"> 🎬 Video lungo per YouTube (non è uno Short)</label>
+    <label class="campo" id="campo-miniatura" hidden>🖼 Miniatura (JPG o PNG, 1280×720, max 2 MB)
+      <input type="file" id="miniatura" accept="image/jpeg,image/png">
     </label>
     <label class="campo">Nome (di cosa parla)
       <input type="text" id="nome" placeholder="es. Bandai Metal Build Shin Getter unboxing">

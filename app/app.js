@@ -193,7 +193,7 @@ function mostraEsito() {
       <div class="riga">${badge(r.piattaforma)}<span class="quando">${quando(r.programmato_per)}</span>${statoTag(r.stato)}</div>
       <div>${esc(pulisciNome(r.nome_file))}</div>
       ${r.stato === "pubblicato" ? (r.link.startsWith("http") ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Apri il post ↗</a>${rigaStat(stat(r))}` : `<div class="quando">${esc(r.link)}</div>`) : ""}
-      ${r.stato === "errore" ? `<div class="errore-testo">${esc(r.errore)}</div><div class="azioni"><button class="btn grigio" data-riprova="${esc(r.id)}">Riprova</button></div>` : ""}
+      ${r.stato === "errore" ? `<div class="errore-testo">${esc(r.errore)}</div><div class="azioni"><button class="btn grigio" data-amano="${esc(r.id)}">✔ L'ho pubblicato io</button><button class="btn grigio" data-riprova="${esc(r.id)}">Riprova</button></div>` : ""}
     </div></div>`).join("") : `<div class="vuoto">Ancora nessuna pubblicazione.</div>`);
 }
 
@@ -284,6 +284,8 @@ document.addEventListener("click", async e => {
       b.disabled = true; await pubblicaSubito(trova(b.dataset.ora), null);
     } else if (b.dataset.indietro) {
       await salva(trova(b.dataset.indietro), {stato: "da_approvare"}); avviso("Rimesso tra quelli da approvare"); mostraTutto();
+    } else if (b.dataset.amano) {
+      await salva(trova(b.dataset.amano), {stato: "pubblicato", link: "pubblicato a mano", errore: ""}); avviso("✔ Segnato come pubblicato"); mostraTutto(); pulisci();
     } else if (b.dataset.riprova) {
       await salva(trova(b.dataset.riprova), {stato: "in_coda", errore: ""}); avviso("Lo riprovo alla prossima ora"); mostraTutto();
     }
@@ -438,7 +440,16 @@ async function pulisci() {
     const q2 = encodeURIComponent(`'${c.files[0].id}' in parents and trashed = false`);
     const v = await api(`https://www.googleapis.com/drive/v3/files?q=${q2}&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`);
     for (const f of v.files) await api(`https://www.googleapis.com/drive/v3/files/${f.id}?supportsAllDrives=true`, {method: "PATCH", body: JSON.stringify({trashed: true})});
-    if (v.files.length) avviso(`🧹 ${v.files.length} video già pubblicati spostati nel cestino di Drive`, 5000);
+    // video ancora in "2 - In coda" ma ormai fatti ovunque (es. pubblicati a mano)
+    const fatti = {};
+    righe.forEach(r => { (fatti[r.file_id] ??= true); if (!["pubblicato", "scartato"].includes(r.stato)) fatti[r.file_id] = false; });
+    let altri = 0;
+    for (const [fid, ok] of Object.entries(fatti)) {
+      if (!ok || v.files.some(f => f.id === fid)) continue;
+      try { const m = await api(`https://www.googleapis.com/drive/v3/files/${fid}?fields=trashed&supportsAllDrives=true`);
+        if (!m.trashed) { await api(`https://www.googleapis.com/drive/v3/files/${fid}?supportsAllDrives=true`, {method: "PATCH", body: JSON.stringify({trashed: true})}); altri++; } } catch {}
+    }
+    if (v.files.length + altri) avviso(`🧹 ${v.files.length + altri} video già pubblicati spostati nel cestino di Drive`, 5000);
     // copertine create più di 14 giorni fa
     const q3 = encodeURIComponent(`'${CARTELLA}' in parents and name = 'Copertine' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
     const cc = await api(`https://www.googleapis.com/drive/v3/files?q=${q3}&fields=files(id)`);

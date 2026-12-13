@@ -60,3 +60,8 @@ input[type=datetime-local]{background:#111118;color:var(--testo);border:1px soli
 
 #avviso-chiavi{background:#5c1a1a;border:1px solid #e5484d;color:#fff;padding:10px 14px;margin:10px 12px 0;border-radius:12px;font-size:14px;line-height:1.4}
 #avviso-chiavi small{opacity:.8;word-break:break-word}
+.statistiche{display:flex;gap:14px;margin-top:6px;font-size:14px;opacity:.9}
+.barra-stat{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:10px 0}
+.barra-stat>.badge{flex:none;width:auto}.barra-stat>.barra{flex:1;min-width:80px}
+.barra-stat>span{flex-basis:100%;font-size:13px;opacity:.85}
+.barra{height:8px;background:#2a2f3a;border-radius:4px;overflow:hidden}.barra i{display:block;height:100%;background:#e5484d}

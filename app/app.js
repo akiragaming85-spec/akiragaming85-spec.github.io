@@ -3,7 +3,7 @@ const CLIENT_ID = "122990366362-7f0bebnmgf0aeehmva4vg59rh5atugji.apps.googleuser
 const SCOPE = "https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/spreadsheets";
 const FOGLIO = "1Gvg-rfLRZknY9vU2dzGlLmD6-CbDsJc6RXgQQzU_UXc";
 const CARTELLA = "1zely11smvO9TV6uTUidaUu2t3qrZtKbR";
-const COLONNE = ["id","file_id","nome_file","piattaforma","programmato_per","titolo","testo","stato","link","errore","aggiornato","copertina","anteprima1","anteprima2","anteprima3","titolo_copertina","nota_copertina"];
+const COLONNE = ["id","file_id","nome_file","piattaforma","programmato_per","titolo","testo","stato","link","errore","aggiornato","copertina","anteprima1","anteprima2","anteprima3","titolo_copertina","nota_copertina","statistiche"];
 const AUTO_COPERTINA = {instagram: "automatica", tiktok: "automatica (solo fotogramma, senza titolo)", threads: "non serve"};
 const NOMI = {youtube:"YouTube", instagram:"Instagram", facebook:"Facebook", threads:"Threads", tiktok:"TikTok"};
 const STATI = {da_approvare:"Da approvare", in_coda:"In coda", in_pubblicazione:"In pubblicazione", pubblicato:"Pubblicato", errore:"Errore", scartato:"Scartato"};
@@ -43,7 +43,7 @@ async function api(url, opz = {}) {
 
 // ---------- Foglio ----------
 async function caricaRighe() {
-  const d = await api(`https://sheets.googleapis.com/v4/spreadsheets/${FOGLIO}/values/Coda!A2:Q`);
+  const d = await api(`https://sheets.googleapis.com/v4/spreadsheets/${FOGLIO}/values/Coda!A2:R`);
   righe = (d.values || []).map((v, i) => { const o = {_riga: i + 2}; COLONNE.forEach((c, j) => o[c] = v[j] || ""); return o; }).filter(r => r.id);
   avvisoChiavi().catch(() => {});
 }
@@ -159,16 +159,34 @@ function mostraCoda() {
   el.innerHTML = html;
 }
 
+const stat = r => { try { return JSON.parse(r.statistiche || "null"); } catch { return null; } };
+const n = x => x == null ? "–" : x >= 10000 ? (x / 1000).toFixed(0) + "k" : x >= 1000 ? (x / 1000).toFixed(1).replace(".", ",") + "k" : String(x);
+function rigaStat(s) {
+  if (!s) return "";
+  return `<div class="statistiche"><span>👁 ${n(s.v)}</span><span>❤️ ${n(s.l)}</span><span>💬 ${n(s.c)}</span></div>`;
+}
+function riepilogoStat() {  // ultimi 7 giorni: totali per social e post migliore
+  const da = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+  const lista = righe.filter(r => r.stato === "pubblicato" && stat(r) && r.programmato_per.slice(0, 10) >= da);
+  if (!lista.length) return "";
+  const per = {};
+  lista.forEach(r => { const s = stat(r), p = (per[r.piattaforma] ||= {v: 0, l: 0, c: 0}); p.v += s.v || 0; p.l += s.l || 0; p.c += s.c || 0; });
+  const migliore = lista.reduce((a, b) => (stat(b).v || 0) > (stat(a).v || 0) ? b : a);
+  const max = Math.max(...Object.values(per).map(p => p.v), 1);
+  return `<div class="video"><div class="post"><div class="riga"><b>📊 Ultimi 7 giorni</b></div>
+    ${Object.entries(per).sort((a, b) => b[1].v - a[1].v).map(([p, t]) => `<div class="barra-stat">${badge(p)}<div class="barra"><i style="width:${Math.round(t.v / max * 100)}%"></i></div><span>👁 ${n(t.v)} · ❤️ ${n(t.l)} · 💬 ${n(t.c)}</span></div>`).join("")}
+    <div class="quando" style="margin-top:6px">🏆 Il migliore: ${esc(pulisciNome(migliore.nome_file))} su ${NOMI[migliore.piattaforma] || migliore.piattaforma} (${n(stat(migliore).v)} visualizzazioni, ${quando(migliore.programmato_per)})</div></div></div>`;
+}
 function mostraEsito() {
   const lista = righe.filter(r => ["pubblicato", "errore"].includes(r.stato)).sort((a, b) => (b.aggiornato || "").localeCompare(a.aggiornato || ""));
   const ok = righe.filter(r => r.stato === "pubblicato").length, ko = righe.filter(r => r.stato === "errore").length;
   const prog = righe.filter(r => r.stato === "in_coda").length;
   const el = $('[data-scheda="esito"]');
-  el.innerHTML = `<div class="riepilogo"><div><strong>${ok}</strong>Pubblicati</div><div><strong>${prog}</strong>In coda</div><div><strong style="color:${ko ? "#ff8a92" : "inherit"}">${ko}</strong>Errori</div></div>` +
+  el.innerHTML = `<div class="riepilogo"><div><strong>${ok}</strong>Pubblicati</div><div><strong>${prog}</strong>In coda</div><div><strong style="color:${ko ? "#ff8a92" : "inherit"}">${ko}</strong>Errori</div></div>` + riepilogoStat() +
     (lista.length ? lista.map(r => `<div class="video"><div class="post">
       <div class="riga">${badge(r.piattaforma)}<span class="quando">${quando(r.programmato_per)}</span>${statoTag(r.stato)}</div>
       <div>${esc(pulisciNome(r.nome_file))}</div>
-      ${r.stato === "pubblicato" ? (r.link.startsWith("http") ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Apri il post ↗</a>` : `<div class="quando">${esc(r.link)}</div>`) : ""}
+      ${r.stato === "pubblicato" ? (r.link.startsWith("http") ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">Apri il post ↗</a>${rigaStat(stat(r))}` : `<div class="quando">${esc(r.link)}</div>`) : ""}
       ${r.stato === "errore" ? `<div class="errore-testo">${esc(r.errore)}</div><div class="azioni"><button class="btn grigio" data-riprova="${esc(r.id)}">Riprova</button></div>` : ""}
     </div></div>`).join("") : `<div class="vuoto">Ancora nessuna pubblicazione.</div>`);
 }

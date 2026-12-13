@@ -3,7 +3,7 @@ const CLIENT_ID = "122990366362-7f0bebnmgf0aeehmva4vg59rh5atugji.apps.googleuser
 const SCOPE = "https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/spreadsheets";
 const FOGLIO = "1Gvg-rfLRZknY9vU2dzGlLmD6-CbDsJc6RXgQQzU_UXc";
 const CARTELLA = "1zely11smvO9TV6uTUidaUu2t3qrZtKbR";
-const COLONNE = ["id","file_id","nome_file","piattaforma","programmato_per","titolo","testo","stato","link","errore","aggiornato","copertina","anteprima1","anteprima2","anteprima3","titolo_copertina","nota_copertina","statistiche"];
+const COLONNE = ["id","file_id","nome_file","piattaforma","programmato_per","titolo","testo","stato","link","errore","aggiornato","copertina","anteprima1","anteprima2","anteprima3","titolo_copertina","nota_copertina","statistiche","rifai_testo"];
 const AUTO_COPERTINA = {instagram: "automatica", tiktok: "automatica (solo fotogramma, senza titolo)", threads: "non serve"};
 const NOMI = {youtube:"YouTube", instagram:"Instagram", facebook:"Facebook", threads:"Threads", tiktok:"TikTok"};
 const STATI = {da_approvare:"Da approvare", in_coda:"In coda", in_pubblicazione:"In pubblicazione", pubblicato:"Pubblicato", errore:"Errore", scartato:"Scartato"};
@@ -43,7 +43,7 @@ async function api(url, opz = {}) {
 
 // ---------- Foglio ----------
 async function caricaRighe() {
-  const d = await api(`https://sheets.googleapis.com/v4/spreadsheets/${FOGLIO}/values/Coda!A2:R`);
+  const d = await api(`https://sheets.googleapis.com/v4/spreadsheets/${FOGLIO}/values/Coda!A2:S`);
   righe = (d.values || []).map((v, i) => { const o = {_riga: i + 2}; COLONNE.forEach((c, j) => o[c] = v[j] || ""); return o; }).filter(r => r.id);
   avvisoChiavi().catch(() => {});
 }
@@ -113,6 +113,9 @@ function mostraApprova() {
           <div class="riga">${badge(r.piattaforma)}<label class="quando">Esce il <input type="datetime-local" class="orario" value="${perInput(r.programmato_per)}"></label></div>
           ${r.piattaforma === "youtube" ? `<input type="text" class="titolo" value="${esc(r.titolo)}" placeholder="Titolo">` : ""}
           <textarea class="testo" rows="5">${esc(r.testo)}</textarea>
+          ${r.rifai_testo ? `<div class="quando">✏️ L'AI sta riscrivendo il testo: pronto tra pochi minuti (premi ⟳).</div>` : `<details class="rifai"><summary>✏️ Non ti piace il testo? Fallo rifare all'AI</summary>
+            <textarea class="nota-testo" rows="2" placeholder="Facoltativo. Es.: più corto, più simpatico, scrivi che è un'edizione limitata..."></textarea>
+            <div class="azioni"><button class="btn grigio" data-rifaitesto>🔄 Riscrivi</button></div></details>`}
           <div class="azioni"><button class="btn grigio" data-scarta>Scarta</button><button class="btn rosso" data-subito>⚡ Pubblica subito</button><button class="btn verde" data-approva>📅 Programma</button></div>
         </div>`).join("")}
     </div>`).join("");
@@ -239,6 +242,16 @@ document.addEventListener("click", async e => {
     scrollTo(0, 0); return;
   }
   const post = b.closest(".post");
+  if (b.hasAttribute("data-rifaitesto")) {
+    b.disabled = true;
+    try {
+      const nota = post.querySelector(".nota-testo").value.trim();
+      await salva(trova(post.dataset.id), {rifai_testo: nota || "-"});
+      let ok = false; try { ok = await avviaOra("testi"); } catch {}
+      avviso(ok ? "✏️ Testo in riscrittura: pronto tra circa 3 minuti" : "✏️ Testo in riscrittura: pronto entro mezz'ora", 5000); mostraTutto();
+    } catch (err) { b.disabled = false; avviso("Errore: " + err.message, 6000); }
+    return;
+  }
   try {
     if (b.hasAttribute("data-approva") || b.hasAttribute("data-scarta") || b.hasAttribute("data-subito")) {
       b.disabled = true; const r = trova(post.dataset.id);

@@ -419,7 +419,9 @@ function scegliPropria(fid) {
     const f = inp.files[0]; if (!f) return;
     try {
       avviso("Carico la tua copertina...", 10000);
-      const id = await caricaSuDrive(fid, f, f.type === "image/png" ? "png" : "jpg");
+      const r0 = righe.find(y => y.file_id === fid);
+      const id = r0 && r0.piattaforma === "youtube_lungo" ? await caricaMiniatura(f, pulisciNome(r0.nome_file))
+        : await caricaSuDrive(fid, f, f.type === "image/png" ? "png" : "jpg");
       for (const r of righe.filter(y => y.file_id === fid)) await salva(r, {copertina: "file:" + id});
       avviso("✅ Userò la tua copertina"); mostraTutto();
     } catch (err) { avviso("Errore: " + err.message, 6000); }

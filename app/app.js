@@ -45,6 +45,16 @@ async function api(url, opz = {}) {
 async function caricaRighe() {
   const d = await api(`https://sheets.googleapis.com/v4/spreadsheets/${FOGLIO}/values/Coda!A2:Q`);
   righe = (d.values || []).map((v, i) => { const o = {_riga: i + 2}; COLONNE.forEach((c, j) => o[c] = v[j] || ""); return o; }).filter(r => r.id);
+  avvisoChiavi().catch(() => {});
+}
+async function avvisoChiavi() {  // il controllo giornaliero scrive qui se una chiave dei social non funziona
+  const d = await api(`https://sheets.googleapis.com/v4/spreadsheets/${FOGLIO}/values/Token!A2:B`);
+  const riga = (d.values || []).find(v => v[0] === "avviso_chiavi");
+  const testo = riga && riga[1] ? riga[1] : "";
+  let box = $("#avviso-chiavi");
+  if (!testo) { if (box) box.remove(); return; }
+  if (!box) { box = document.createElement("div"); box.id = "avviso-chiavi"; document.querySelector("header").after(box); }
+  box.innerHTML = "⚠️ <b>Una chiave dei social non funziona</b>: i post su quel social non partiranno. Scrivi a Claude per sistemarla.<br><small>" + esc(testo) + "</small>";
 }
 async function salva(r, campi) {
   campi.aggiornato = new Date().toISOString().slice(0, 19);

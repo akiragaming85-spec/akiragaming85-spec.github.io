@@ -57,3 +57,6 @@ nav b:empty{display:none}
 .btn.rosso{background:var(--rosso)}
 input[type=datetime-local]{background:#111118;color:var(--testo);border:1px solid var(--bordo);border-radius:8px;padding:6px 8px;font:inherit;font-size:14px;color-scheme:dark}
 .azioni .btn{font-size:14px}
+
+#avviso-chiavi{background:#5c1a1a;border:1px solid #e5484d;color:#fff;padding:10px 14px;margin:10px 12px 0;border-radius:12px;font-size:14px;line-height:1.4}
+#avviso-chiavi small{opacity:.8;word-break:break-word}

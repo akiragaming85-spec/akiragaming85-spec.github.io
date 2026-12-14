@@ -82,7 +82,8 @@ async function avviaOra(comando = "pubblica") {
   const r = await fetch("https://api.github.com/repos/akiragaming85-spec/pubblicazione-social/actions/workflows/pubblica.yml/dispatches", {
     method: "POST", headers: {Authorization: "Bearer " + gh, Accept: "application/vnd.github+json"},
     body: JSON.stringify({ref: "main", inputs: {comando}})});
-  return r.status === 204;
+  if (r.status !== 204) { avviso("❌ GitHub non ha avviato il lavoro (" + r.status + "): " + (await r.text()).slice(0, 120), 8000); return false; }
+  return true;
 }
 
 // ---------- Visualizzazione ----------
@@ -534,7 +535,7 @@ async function provaChiave() {  // controlla che la chiave GitHub salvata possa 
 }
 $("#impostazioni").addEventListener("click", () => {
   const attuale = localStorage.getItem("akira_github") ? "(già salvata: lascia vuoto per tenerla)" : "";
-  const v = prompt("[app v18] Chiave GitHub per la pubblicazione immediata " + attuale);
+  const v = prompt("[app v19] Chiave GitHub per la pubblicazione immediata " + attuale);
   if (v === null) return;
   if (v.trim()) localStorage.setItem("akira_github", v.trim());
   provaChiave();

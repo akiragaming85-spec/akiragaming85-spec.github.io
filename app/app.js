@@ -524,11 +524,20 @@ $("#invia").addEventListener("click", async () => {
 
 $("#accedi").addEventListener("click", () => accedi(!!localStorage.getItem("akira_accesso")));
 $("#aggiorna").addEventListener("click", aggiorna);
+async function provaChiave() {  // controlla che la chiave GitHub salvata possa avviare le pubblicazioni
+  const gh = localStorage.getItem("akira_github");
+  if (!gh) return avviso("Nessuna chiave GitHub salvata: le pubblicazioni partono solo al giro automatico", 6000);
+  try {
+    const r = await fetch("https://api.github.com/repos/akiragaming85-spec/pubblicazione-social/actions/workflows", {headers: {Authorization: "Bearer " + gh, Accept: "application/vnd.github+json"}});
+    avviso(r.ok ? "✅ Chiave GitHub funzionante: Pubblica subito e Rifai partono all'istante" : "❌ Chiave GitHub non valida (" + r.status + "): creane una nuova e rimettila dal ⚙️", 7000);
+  } catch (e) { avviso("Non riesco a controllare la chiave: " + e.message, 6000); }
+}
 $("#impostazioni").addEventListener("click", () => {
   const attuale = localStorage.getItem("akira_github") ? "(già salvata: lascia vuoto per tenerla)" : "";
   const v = prompt("Chiave GitHub per la pubblicazione immediata " + attuale);
   if (v === null) return;
-  if (v.trim()) { localStorage.setItem("akira_github", v.trim()); avviso("Chiave GitHub salvata su questo telefono"); }
+  if (v.trim()) localStorage.setItem("akira_github", v.trim());
+  provaChiave();
 });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && token) aggiorna(); });
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");

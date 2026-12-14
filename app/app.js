@@ -534,7 +534,7 @@ async function provaChiave() {  // controlla che la chiave GitHub salvata possa 
 }
 $("#impostazioni").addEventListener("click", () => {
   const attuale = localStorage.getItem("akira_github") ? "(già salvata: lascia vuoto per tenerla)" : "";
-  const v = prompt("Chiave GitHub per la pubblicazione immediata " + attuale);
+  const v = prompt("[app v18] Chiave GitHub per la pubblicazione immediata " + attuale);
   if (v === null) return;
   if (v.trim()) localStorage.setItem("akira_github", v.trim());
   provaChiave();

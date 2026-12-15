@@ -200,9 +200,25 @@ function mostraEsito() {
 
 function mostraTutto() { mostraApprova(); mostraCoda(); mostraEsito(); }
 
+// GitHub a volte salta i giri automatici: se c'è lavoro in attesa, quando apri l'app lo faccio partire io
+async function sveglia() {
+  if (!localStorage.getItem("akira_github")) return;
+  if (Date.now() - Number(localStorage.getItem("akira_sveglia") || 0) < 10 * 60e3) return;
+  const scaduti = righe.some(r => r.stato === "in_coda" && r.programmato_per && new Date(r.programmato_per) < Date.now() - 10 * 60e3);
+  let daAnalizzare = false;
+  if (!scaduti) {
+    const dir = await cartellaDaPubblicare();
+    const q = encodeURIComponent(`'${dir}' in parents and trashed = false and mimeType contains 'video/' and createdTime < '${new Date(Date.now() - 10 * 60e3).toISOString()}'`);
+    daAnalizzare = (await api(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&supportsAllDrives=true&includeItemsFromAllDrives=true`)).files.length > 0;
+  }
+  if (!scaduti && !daAnalizzare) return;
+  localStorage.setItem("akira_sveglia", String(Date.now()));
+  if (await avviaOra("tutto")) avviso(daAnalizzare ? "⏩ C'era un video in attesa: lo sto analizzando, pronto tra pochi minuti" : "⏩ C'erano post in ritardo: li sto pubblicando ora", 6000);
+}
+
 async function aggiorna() {
   $("#aggiorna").disabled = true;
-  try { await caricaRighe(); mostraTutto(); $("#stato-conn").textContent = "Aggiornato alle " + new Date().toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"}); }
+  try { await caricaRighe(); mostraTutto(); $("#stato-conn").textContent = "Aggiornato alle " + new Date().toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"}); sveglia().catch(() => {}); }
   catch (e) { avviso("Errore: " + e.message, 6000); }
   $("#aggiorna").disabled = false;
 }
@@ -535,7 +551,7 @@ async function provaChiave() {  // controlla che la chiave GitHub salvata possa 
 }
 $("#impostazioni").addEventListener("click", () => {
   const attuale = localStorage.getItem("akira_github") ? "(già salvata: lascia vuoto per tenerla)" : "";
-  const v = prompt("[app v19] Chiave GitHub per la pubblicazione immediata " + attuale);
+  const v = prompt("[app v20] Chiave GitHub per la pubblicazione immediata " + attuale);
   if (v === null) return;
   if (v.trim()) localStorage.setItem("akira_github", v.trim());
   provaChiave();

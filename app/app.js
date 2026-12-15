@@ -4,7 +4,8 @@ const SCOPE = "https://www.googleapis.com/auth/drive https://www.googleapis.com/
 const FOGLIO = "1Gvg-rfLRZknY9vU2dzGlLmD6-CbDsJc6RXgQQzU_UXc";
 const CARTELLA = "1zely11smvO9TV6uTUidaUu2t3qrZtKbR";
 const COLONNE = ["id","file_id","nome_file","piattaforma","programmato_per","titolo","testo","stato","link","errore","aggiornato","copertina","anteprima1","anteprima2","anteprima3","titolo_copertina","nota_copertina","statistiche","rifai_testo"];
-const AUTO_COPERTINA = {instagram: "automatica", tiktok: "automatica (solo fotogramma, senza titolo)", threads: "non serve"};
+const AUTO_COPERTINA = {instagram: "automatica", tiktok: "la metti tu quando pubblichi (scaricala)", threads: "non serve"};
+const MANUALI = ["tiktok"];  // social che per ora pubblichi a mano: l'app ti prepara testo, video e copertina
 const NOMI = {youtube:"YouTube", youtube_lungo:"YouTube lungo", instagram:"Instagram", facebook:"Facebook", threads:"Threads", tiktok:"TikTok"};
 const STATI = {da_approvare:"Da approvare", in_coda:"In coda", in_pubblicazione:"In pubblicazione", pubblicato:"Pubblicato", errore:"Errore", scartato:"Scartato"};
 
@@ -117,7 +118,7 @@ function mostraApprova() {
           ${r.rifai_testo ? `<div class="quando">✏️ L'AI sta riscrivendo il testo: pronto tra pochi minuti (premi ⟳).</div>` : `<details class="rifai"><summary>✏️ Non ti piace il testo? Fallo rifare all'AI</summary>
             <textarea class="nota-testo" rows="2" placeholder="Facoltativo. Es.: più corto, più simpatico, scrivi che è un'edizione limitata..."></textarea>
             <div class="azioni"><button class="btn grigio" data-rifaitesto>🔄 Riscrivi</button></div></details>`}
-          <div class="azioni"><button class="btn grigio" data-scarta>Scarta</button><button class="btn rosso" data-subito>⚡ Pubblica subito</button><button class="btn verde" data-approva>📅 Programma</button></div>
+          <div class="azioni"><button class="btn grigio" data-scarta>Scarta</button>${MANUALI.includes(r.piattaforma) ? `<button class="btn grigio" data-copia="${esc(r.id)}">📋 Copia testo</button>` : `<button class="btn rosso" data-subito>⚡ Pubblica subito</button>`}<button class="btn verde" data-approva>📅 Programma</button></div>
         </div>`).join("")}
     </div>`).join("");
 }
@@ -161,7 +162,7 @@ function mostraCoda() {
     html += `<div class="video"><div class="post"><div class="riga">${badge(r.piattaforma)}<span class="quando">${new Date(r.programmato_per).toLocaleTimeString("it-IT", {hour: "2-digit", minute: "2-digit"})}</span>${statoTag(r.stato)}</div>
       <div>${esc(pulisciNome(r.nome_file))}</div>
       ${r.stato === "in_coda" ? `<div class="riga" style="margin-top:8px"><input type="datetime-local" class="orario" value="${perInput(r.programmato_per)}"></div>
-      <div class="azioni" data-id="${esc(r.id)}"><button class="btn grigio" data-indietro="${esc(r.id)}">Rimetti da approvare</button><button class="btn grigio" data-sposta="${esc(r.id)}">Salva orario</button><button class="btn rosso" data-ora="${esc(r.id)}">⚡ Subito</button></div>` : ""}</div></div>`;
+      <div class="azioni" data-id="${esc(r.id)}"><button class="btn grigio" data-indietro="${esc(r.id)}">Rimetti da approvare</button><button class="btn grigio" data-sposta="${esc(r.id)}">Salva orario</button>${MANUALI.includes(r.piattaforma) ? `</div><div class="quando" style="margin-top:6px">✋ Da pubblicare a mano: all'orario ti arriva il promemoria</div><div class="azioni"><button class="btn grigio" data-copia="${esc(r.id)}">📋 Copia testo</button><button class="btn grigio" data-video="${esc(r.id)}">⬇️ Video</button><button class="btn verde" data-amano="${esc(r.id)}">✔ Pubblicato</button>` : `<button class="btn rosso" data-ora="${esc(r.id)}">⚡ Subito</button>`}</div>` : ""}</div></div>`;
   });
   el.innerHTML = html;
 }
@@ -255,6 +256,14 @@ document.addEventListener("click", async e => {
     return;
   }
   if (b.dataset.scarica) { scaricaCopertina(b.dataset.scarica, b); return; }
+  if (b.dataset.copia) {
+    const r = trova(b.dataset.copia), box = b.closest(".post") && b.closest(".post").querySelector(".testo");
+    const testo = box ? box.value : r.testo;
+    try { await navigator.clipboard.writeText(testo); avviso("📋 Testo copiato: incollalo su TikTok"); }
+    catch { prompt("Copia il testo:", testo); }
+    return;
+  }
+  if (b.dataset.video) { scaricaVideo(trova(b.dataset.video), b); return; }
   if (b.dataset.propria) { scegliPropria(b.dataset.propria); return; }
   if (b.dataset.vai) {
     document.querySelectorAll("nav button").forEach(x => x.classList.toggle("attivo", x === b));
@@ -404,6 +413,19 @@ async function pubblicaSubito(r, post) {
 }
 
 // ---------- Copertine: scarica in alta qualità / carica la tua ----------
+async function scaricaVideo(r, b) {
+  const testo = b.textContent; b.disabled = true; b.textContent = "⏳ Scarico...";
+  try {
+    const x = await fetch(`https://www.googleapis.com/drive/v3/files/${r.file_id}?alt=media&supportsAllDrives=true`, {headers: {Authorization: "Bearer " + token}});
+    if (!x.ok) throw new Error(x.status === 404 ? "il video non è più su Drive" : await x.text());
+    const url = URL.createObjectURL(await x.blob());
+    const a = document.createElement("a"); a.href = url; a.download = r.nome_file || "video.mp4"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    avviso("⬇️ Video scaricato nella galleria/download");
+  } catch (err) { avviso("Errore: " + err.message, 6000); }
+  b.disabled = false; b.textContent = testo;
+}
+
 async function scaricaCopertina(fid, b) {
   const r = righe.find(x => x.file_id === fid), c = r.copertina || "";
   const nome = pulisciNome(r.nome_file) + " - copertina.jpg";
@@ -551,7 +573,7 @@ async function provaChiave() {  // controlla che la chiave GitHub salvata possa 
 }
 $("#impostazioni").addEventListener("click", () => {
   const attuale = localStorage.getItem("akira_github") ? "(già salvata: lascia vuoto per tenerla)" : "";
-  const v = prompt("[app v20] Chiave GitHub per la pubblicazione immediata " + attuale);
+  const v = prompt("[app v21] Chiave GitHub per la pubblicazione immediata " + attuale);
   if (v === null) return;
   if (v.trim()) localStorage.setItem("akira_github", v.trim());
   provaChiave();

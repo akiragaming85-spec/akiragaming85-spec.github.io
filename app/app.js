@@ -105,7 +105,7 @@ function mostraApprova() {
   const lista = righe.filter(r => r.stato === "da_approvare");
   $("#n-approva").textContent = lista.length || "";
   const el = $('[data-scheda="approva"]');
-  if (!lista.length) { el.innerHTML = `<div class="vuoto">🎉<br>Niente da approvare.<br>Carica un video dalla scheda <b>Carica</b>.</div>`; return; }
+  if (!lista.length) { el.innerHTML = `<div class="vuoto">🎉<br>Niente da approvare.<br>Carica un video dalla scheda <b>Carica</b>.<br><br><button class="btn" data-controlla>🔍 Ho caricato dei video: controllali subito</button></div>`; return; }
   el.innerHTML = perVideo(lista).map(([fid, v]) => `
     <div class="video" data-file="${esc(fid)}">
       <h3><span>🎬 ${esc(pulisciNome(v.nome))}</span><button class="btn verde" data-tutti="${esc(fid)}">Approva tutti</button></h3>
@@ -563,6 +563,14 @@ $("#invia").addEventListener("click", async () => {
 
 $("#accedi").addEventListener("click", () => accedi(!!localStorage.getItem("akira_accesso")));
 $("#aggiorna").addEventListener("click", aggiorna);
+// Tasto "Controlla subito": avvia l'analisi dei video in "1 - Da pubblicare" senza aspettare il giro automatico
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-controlla]"); if (!b) return;
+  if (!localStorage.getItem("akira_github")) return avviso("Prima salva la chiave GitHub con il pulsante ⚙️ in alto", 7000);
+  b.disabled = true; let ok = false; try { ok = await avviaOra("analizza"); } catch {}
+  if (ok) { localStorage.setItem("akira_sveglia", Date.now()); avviso("🔍 Controllo partito! Tra circa 5 minuti trovi testi e copertine nella scheda Approva.", 7000); }
+  setTimeout(() => { b.disabled = false; }, 60000);
+});
 async function provaChiave() {  // controlla che la chiave GitHub salvata possa avviare le pubblicazioni
   const gh = localStorage.getItem("akira_github");
   if (!gh) return avviso("Nessuna chiave GitHub salvata: le pubblicazioni partono solo al giro automatico", 6000);
@@ -573,7 +581,7 @@ async function provaChiave() {  // controlla che la chiave GitHub salvata possa 
 }
 $("#impostazioni").addEventListener("click", () => {
   const attuale = localStorage.getItem("akira_github") ? "(già salvata: lascia vuoto per tenerla)" : "";
-  const v = prompt("[app v21] Chiave GitHub per la pubblicazione immediata " + attuale);
+  const v = prompt("[app v22] Chiave GitHub per la pubblicazione immediata " + attuale);
   if (v === null) return;
   if (v.trim()) localStorage.setItem("akira_github", v.trim());
   provaChiave();

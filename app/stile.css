@@ -68,3 +68,4 @@ input[type=datetime-local]{background:#111118;color:var(--testo);border:1px soli
 .badge.youtube_lungo{background:#ff0000;color:#fff}
 .campo.spunta{display:flex;gap:10px;align-items:center;flex-direction:row}
 .campo.spunta input{width:auto}
+.separa { border: none; border-top: 1px solid #ddd3; margin: 24px 0 8px; }
